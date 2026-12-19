@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RT Study Lab — NDT Radiography</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            surface: '#0f172a',
+            panel: '#1e293b',
+            accent: '#f59e0b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 3D Flashcard Flip */
+    .perspective {
+      perspective: 1200px;
+    }
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Hide scrollbar for horizontal category strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Subtle fade-in for tab switches */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.25s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header & Progress Summary Bar -->
+  <header class="sticky top-0 z-30 bg-[#0b1120]/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-4xl mx-auto px-4 py-3 sm:py-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <!-- Radiation trefoil-inspired minimal SVG badge -->
+          <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="12" r="2.2"/>
+              <path d="M12 2a10 10 0 0 0-8.66 5l5.2 3A4 4 0 0 1 12 8V2z"/>
+              <path d="M20.66 7A10 10 0 0 0 12 2v6a4 4 0 0 1 3.46 2l5.2-3z"/>
+              <path d="M12 22a10 10 0 0 0 8.66-5l-5.2-3A4 4 0 0 1 12 16v6z"/>
+              <path d="M3.34 17A10 10 0 0 0 12 22v-6a4 4 0 0 1-3.46-2l-5.2 3z" opacity="0"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">RT Study Lab</h1>
+            <p class="text-[11px] sm:text-xs text-slate-400">NDT Radiography Testing Prep</p>
+          </div>
+        </div>
+
+        <button id="resetProgressBtn" class="text-xs font-medium text-slate-400 hover:text-rose-400 px-2.5 py-1.5 rounded-lg border border-slate-800 hover:border-rose-500/40 transition-colors">
+          Reset
+        </button>
+      </div>
+
+      <!-- Top Progress Summary -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+            <span>Cards Mastered</span>
+            <span id="statMasteredText" class="font-semibold text-emerald-400">0 / 26</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="statMasteredBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+            <span>Quiz Accuracy</span>
+            <span id="statQuizText" class="font-semibold text-amber-400">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="statQuizBar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="hidden sm:flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+          <span class="text-[11px] text-slate-400">Review Queue</span>
+          <span id="statReviewText" class="text-sm font-bold text-rose-400">0</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex gap-1.5 mt-3 bg-slate-900/80 p-1 rounded-xl border border-slate-800" role="tablist">
+        <button data-tab="flashcards" class="tab-btn flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950 shadow-sm">
+          Flashcards
+        </button>
+        <button data-tab="quiz" class="tab-btn flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
+          Quick Quiz
+        </button>
+        <button data-tab="calculators" class="tab-btn flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
+          Calculators
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-5 pb-12">
+
+    <!-- ==================== FLASHCARDS TAB ==================== -->
+    <section id="tab-flashcards" class="tab-panel animate-fade">
+      <!-- Category Filter Pills -->
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-4" id="categoryFilterBar">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Deck Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-400">
+          <span id="cardCounter" class="font-semibold text-white">Card 1 of 26</span>
+          <span id="cardStatusBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="filterReviewOnlyBtn" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-500/60 transition-colors">
+            Review Only: Off
+          </button>
+          <button id="shuffleBtn" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:text-white hover:border-slate-500 transition-colors flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+            </svg>
+            Shuffle
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty State (when Review Only has 0 cards) -->
+      <div id="emptyDeckState" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
+        <p class="text-slate-200 font-semibold text-base mb-1">No cards match this filter right now.</p>
+        <p class="text-slate-400 text-sm mb-4">You're all caught up on flagged review cards in this category.</p>
+        <button id="clearFiltersBtn" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-semibold text-sm hover:bg-amber-400 transition-colors">
+          Show All Cards
+        </button>
+      </div>
+
+      <!-- 3D Flip Card -->
+      <div id="flashcardContainer" class="perspective w-full h-72 sm:h-80 cursor-pointer select-none mb-4" tabindex="0" role="button" aria-label="Flip flashcard">
+        <div id="cardInner" class="card-inner">
+          <!-- Front -->
+          <div class="card-face bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-xl">
+            <div class="flex items-center justify-between gap-2">
+              <span id="cardCategory" class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                Category
+              </span>
+              <span class="text-[11px] text-slate-500 font-medium">Tap to flip</span>
+            </div>
+            <div class="my-auto text-center px-2">
+              <h2 id="cardFront" class="text-lg sm:text-2xl font-bold text-white leading-snug">Question</h2>
+            </div>
+            <div class="text-center text-xs text-slate-500">Question • Spacebar to flip</div>
+          </div>
+
+          <!-- Back -->
+          <div class="card-face card-back bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border border-amber-500/50 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-xl">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                Answer
+              </span>
+              <span class="text-[11px] text-slate-500 font-medium">Tap to flip back</span>
+            </div>
+            <div class="my-auto overflow-y-auto max-h-44 px-1">
+              <p id="cardBack" class="text-sm sm:text-base text-slate-100 leading-relaxed whitespace-pre-line">Answer</p>
+            </div>
+            <div id="cardTip" class="text-xs text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-1.5 hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rating Buttons -->
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <button id="markReviewBtn" class="py-3 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-semibold text-sm transition-all active:scale-[0.98]">
+          Review Again
+        </button>
+        <button id="markGotItBtn" class="py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold text-sm transition-all active:scale-[0.98]">
+          Got It ✓
+        </button>
+      </div>
+
+      <!-- Prev / Next Navigation -->
+      <div class="flex items-center justify-between gap-3">
+        <button id="prevCardBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-sm transition-colors">
+          ← Previous
+        </button>
+        <button id="nextCardBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-sm transition-colors">
+          Next →
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== QUIZ TAB ==================== -->
+    <section id="tab-quiz" class="tab-panel hidden animate-fade">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <span id="quizCategoryBadge" class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">
+              Topic
+            </span>
+          </div>
+          <div class="text-xs sm:text-sm text-slate-400">
+            Session Score: <span id="quizSessionScore" class="font-bold text-white">0 / 0</span>
+          </div>
+        </div>
+
+        <h2 id="quizQuestion" class="text-lg sm:text-xl font-bold text-white leading-snug mb-5">
+          Loading question...
+        </h2>
+
+        <div id="quizOptions" class="space-y-2.5 mb-5">
+          <!-- Options populated by JS -->
+        </div>
+
+        <!-- Feedback box -->
+        <div id="quizFeedback" class="hidden rounded-xl p-4 mb-5 border text-sm leading-relaxed"></div>
+
+        <div class="flex items-center justify-between gap-3">
+          <button id="quizRestartBtn" class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium text-sm transition-colors">
+            New Quiz Order
+          </button>
+          <button id="quizNextBtn" class="py-2.5 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+            Next Question →
+          </button>
+        </div>
+      </div>
+
+      <!-- Lifetime Quiz Summary -->
+      <div class="mt-4 bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span class="text-slate-400">All-time saved quiz record:</span>
+        <span class="font-semibold text-white">
+          <span id="quizLifetimeCorrect" class="text-emerald-400">0</span> correct out of
+          <span id="quizLifetimeTotal" class="text-slate-200">0</span> answered
+        </span>
+      </div>
+    </section>
+
+    <!-- ==================== CALCULATORS TAB ==================== -->
+    <section id="tab-calculators" class="tab-panel hidden animate-fade space-y-5">
+
+      <!-- 1. Inverse Square Law -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Inverse Square Law (Intensity at Distance)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Formula: <span class="font-mono text-amber-400">I₂ = I₁ × (D₁ / D₂)²</span></p>
+          </div>
+          <span class="text-[11px] font-medium px-2 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Radiation Safety</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Known Intensity (I₁)</span>
+            <input id="isl_i1" type="number" step="any" min="0" value="100" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="text-[10px] text-slate-500">mR/hr (or R/hr)</span>
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Known Distance (D₁)</span>
+            <input id="isl_d1" type="number" step="any" min="0.0001" value="10" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="text-[10px] text-slate-500">ft or m (keep consistent)</span>
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">New Distance (D₂)</span>
+            <input id="isl_d2" type="number" step="any" min="0.0001" value="20" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="text-[10px] text-slate-500">same unit as D₁</span>
+          </label>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between">
+          <span class="text-xs sm:text-sm text-slate-400">New Intensity (I₂)</span>
+          <span id="isl_result" class="text-xl sm:text-2xl font-bold text-amber-400 font-mono">25.00 mR/hr</span>
+        </div>
+      </div>
+
+      <!-- 2. Geometric Unsharpness (Ug) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Geometric Unsharpness (U<sub>g</sub>)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Formula: <span class="font-mono text-amber-400">U<sub>g</sub> = (F × t) / d</span></p>
+          </div>
+          <select id="ug_unit" class="text-xs rounded-lg bg-slate-800 text-slate-200 border border-slate-700 px-2.5 py-1 focus:outline-none">
+            <option value="in">Inches (in)</option>
+            <option value="mm">Millimeters (mm)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Focal Spot / Source Size (F)</span>
+            <input id="ug_f" type="number" step="any" min="0" value="0.118" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="ug-unit-label text-[10px] text-slate-500">in</span>
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Source-to-Object Distance (d)</span>
+            <input id="ug_d" type="number" step="any" min="0.0001" value="18" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="ug-unit-label text-[10px] text-slate-500">in</span>
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Object-to-Film Distance (t)</span>
+            <input id="ug_t" type="number" step="any" min="0" value="1" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="ug-unit-label text-[10px] text-slate-500">in</span>
+          </label>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-xs sm:text-sm text-slate-400 block">Calculated U<sub>g</sub></span>
+            <span id="ug_code_note" class="text-xs text-emerald-400 font-medium">Pass: ≤ 0.020" (typical ASME &lt; 2" material limit)</span>
+          </div>
+          <span id="ug_result" class="text-xl sm:text-2xl font-bold text-emerald-400 font-mono">0.0066 in</span>
+        </div>
+      </div>
+
+      <!-- 3. Half-Value Layer (HVL) Attenuation -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Half-Value Layer (HVL) Attenuation</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Formula: <span class="font-mono text-amber-400">I = I₀ × (0.5)ⁿ</span></p>
+          </div>
+          <span class="text-[11px] font-medium px-2 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Shielding</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Initial Intensity (I₀)</span>
+            <input id="hvl_i0" type="number" step="any" min="0" value="1000" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="text-[10px] text-slate-500">mR/hr</span>
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Number of HVLs (n)</span>
+            <input id="hvl_n" type="number" step="0.5" min="0" value="3" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="text-[10px] text-slate-500">e.g. 1 HVL = 50%, 3 HVLs = 12.5%</span>
+          </label>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-xs sm:text-sm text-slate-400 block">Remaining Intensity (I)</span>
+            <span id="hvl_percent" class="text-xs text-slate-400">12.50% of original beam remains</span>
+          </div>
+          <span id="hvl_result" class="text-xl sm:text-2xl font-bold text-amber-400 font-mono">125.00 mR/hr</span>
+        </div>
+      </div>
+
+      <!-- 4. Safe Boundary / 2 mR/hr Distance Estimator -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">2 mR/hr Boundary Distance Estimator</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Formula: <span class="font-mono text-amber-400">D₂ = D₁ × √(I₁ / 2)</span></p>
+          </div>
+          <span class="text-[11px] font-medium px-2 py-1 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30">Field Setup</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Activity (Curies)</span>
+            <input id="bnd_ci" type="number" step="any" min="0" value="40" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="text-[10px] text-slate-500">Ci</span>
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Gamma Constant (R/hr/Ci @ 1 ft)</span>
+            <select id="bnd_iso" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white">
+              <option value="5.2">Iridium-192 (5.2 R/hr/Ci @ 1 ft)</option>
+              <option value="14.0">Cobalt-60 (14.0 R/hr/Ci @ 1 ft)</option>
+              <option value="2.2">Selenium-75 (2.2 R/hr/Ci @ 1 ft)</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400 font-medium">Target Limit (mR/hr)</span>
+            <input id="bnd_limit" type="number" step="any" min="0.1" value="2" class="mt-1 w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-white" />
+            <span class="text-[10px] text-slate-500">Typical unrestricted: 2 mR/hr</span>
+          </label>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-xs sm:text-sm text-slate-400 block">Unshielded Boundary Distance</span>
+            <span id="bnd_rate1ft" class="text-xs text-slate-400">Rate at 1 ft: 208,000 mR/hr (208.0 R/hr)</span>
+          </div>
+          <span id="bnd_result" class="text-xl sm:text-2xl font-bold text-amber-400 font-mono">322.5 ft</span>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-3">
+          Note: Always verify boundaries in the field with a calibrated survey meter. This estimator is for study and rough pre-planning only and ignores shielding/collimation.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Custom Confirm Modal (No alert/confirm dialogs) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-white mb-2">Reset All Study Progress?</h3>
+      <p class="text-sm text-slate-400 mb-5">This will clear your mastered cards, review queue, and saved quiz accuracy from localStorage.</p>
+      <div class="flex gap-3 justify-end">
+        <button id="cancelResetBtn" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-sm font-medium hover:bg-slate-700">Cancel</button>
+        <button id="confirmResetBtn" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-500">Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATA: 26 Practical NDT Radiography Testing (RT) Flashcards
+    // =========================================================================
+    const FLASHCARDS = [
+      // Radiation Safety
+      {
+        id: 'rs1',
+        category: 'Radiation Safety',
+        q: 'What are the 3 core principles of ALARA?',
+        a: '1. Time — Minimize time spent near the source.\n2. Distance — Maximize distance (Inverse Square Law).\n3. Shielding — Use dense material (lead, steel, concrete) between you and the source.',
+        tip: 'ALARA = As Low As Reasonably Achievable'
+      },
+      {
+        id: 'rs2',
+        category: 'Radiation Safety',
+        q: 'State the Inverse Square Law formula.',
+        a: 'I₁ / I₂ = (D₂)² / (D₁)²\nOr solving for new intensity:\nI₂ = I₁ × (D₁ / D₂)²\n\nDoubling your distance cuts the dose rate to 1/4 (25%).',
+        tip: 'Applies to point sources in air without shielding.'
+      },
+      {
+        id: 'rs3',
+        category: 'Radiation Safety',
+        q: 'What is the typical annual occupational dose limit (10 CFR 20) for whole body (TEDE)?',
+        a: '5 rem (50 mSv) per year for Total Effective Dose Equivalent (TEDE).\n\nOther common limits:\n• Lens of eye: 15 rem/yr\n• Skin / extremities: 50 rem/yr',
+        tip: 'Unrestricted public limit is 0.1 rem (100 mrem) per year.'
+      },
+      {
+        id: 'rs4',
+        category: 'Radiation Safety',
+        q: 'What dose rate defines a Restricted Area boundary vs. High Radiation Area?',
+        a: '• Unrestricted Area boundary: ≤ 2 mR/hr (0.02 mSv/hr) in any one hour.\n• Radiation Area: > 5 mR/hr at 30 cm.\n• High Radiation Area: > 100 mR/hr at 30 cm.',
+        tip: 'Always verify posted boundaries with a calibrated survey meter.'
+      },
+      {
+        id: 'rs5',
+        category: 'Radiation Safety',
+        q: 'What is a Half-Value Layer (HVL)?',
+        a: 'The thickness of a specific material required to reduce radiation intensity by 50% (one-half).\n\nFormula: I = I₀ × (0.5)ⁿ\nAfter 3 HVLs, 12.5% remains.',
+        tip: 'Tenth-Value Layer (TVL) reduces intensity to 10% (≈ 3.32 HVLs).'
+      },
+      // Physics & Sources
+      {
+        id: 'ps1',
+        category: 'Physics & Sources',
+        q: 'What is the half-life of Iridium-192 (Ir-192)?',
+        a: 'Approximately 74 days (73.8 days).\n\nTypical steel thickness range: ~0.5" to 3.0" (12–75 mm).\nGamma constant: ~5.2 R/hr/Ci at 1 ft.',
+        tip: 'Most common isotope for industrial pipe & weld RT.'
+      },
+      {
+        id: 'ps2',
+        category: 'Physics & Sources',
+        q: 'What is the half-life of Cobalt-60 (Co-60)?',
+        a: 'Approximately 5.27 years.\n\nHigh-energy gamma (1.17 & 1.33 MeV).\nTypical steel range: ~1.5" to 7"+.\nGamma constant: ~14 R/hr/Ci at 1 ft.',
+        tip: 'Used for very thick steel sections and heavy castings.'
+      },
+      {
+        id: 'ps3',
+        category: 'Physics & Sources',
+        q: 'What is the key difference between X-rays and Gamma rays?',
+        a: 'Origin:\n• X-rays come from outside the nucleus (high-speed electrons striking a tungsten target).\n• Gamma rays originate from the nucleus of a radioactive isotope.\n\nX-ray output can be turned off and energy (kV) adjusted; gamma decay is continuous.',
+        tip: 'Both are electromagnetic radiation with the same properties once emitted.'
+      },
+      {
+        id: 'ps4',
+        category: 'Physics & Sources',
+        q: 'In an X-ray tube, what do kV (kilovoltage) and mA (milliamperage) control?',
+        a: '• kV controls beam energy / penetrating power (wavelength) and affects subject contrast.\n• mA controls beam intensity (quantity of electrons/photons produced per second).',
+        tip: 'Higher kV = shorter wavelength = more penetration = lower contrast.'
+      },
+      {
+        id: 'ps5',
+        category: 'Physics & Sources',
+        q: 'What is Bremsstrahlung radiation?',
+        a: '"Braking radiation" — continuous-spectrum X-rays produced when high-speed electrons are deflected and decelerated by the nuclei of the target material (typically tungsten).',
+        tip: 'Accounts for the majority of the useful X-ray beam.'
+      },
+      // Exposure & Geometry
+      {
+        id: 'eg1',
+        category: 'Exposure & Geometry',
+        q: 'What is the formula for Geometric Unsharpness (Ug)?',
+        a: 'Ug = (F × t) / d\n\n• F = source size or focal spot size\n• t = object-to-film distance (OFD)\n• d = source-to-object distance (SOD)',
+        tip: 'Smaller F, smaller t, or larger d all improve sharpness.'
+      },
+      {
+        id: 'eg2',
+        category: 'Exposure & Geometry',
+        q: 'What is the relationship between SFD, SOD, and OFD?',
+        a: 'SFD = SOD + OFD\n\n• SFD (Source-to-Film Distance): total distance from source to film.\n• SOD (d): source to source-side of object.\n• OFD (t): source-side of object to film.',
+        tip: 'Keep the film as tight to the weld/part as possible to minimize OFD.'
+      },
+      {
+        id: 'eg3',
+        category: 'Exposure & Geometry',
+        q: 'Name the 3 primary sources of scatter radiation in RT.',
+        a: '1. Backscatter — scatter bouncing back from the floor/wall behind the cassette.\n2. Side scatter — scatter from nearby walls or adjacent objects.\n3. Internal scatter — scatter generated inside the test object itself (Compton scattering).',
+        tip: 'Use a lead "B" marker taped to the back of the cassette to detect backscatter.'
+      },
+      {
+        id: 'eg4',
+        category: 'Exposure & Geometry',
+        q: 'What is the purpose of a lead "B" marker on the back of a cassette?',
+        a: 'To check for excessive backscatter radiation.\n\nIf a light (low-density) image of the "B" appears on the processed radiograph, backscatter is excessive and additional shielding behind the film is required.',
+        tip: 'A dark "B" is NOT a reject; a light/white "B" indicates backscatter.'
+      },
+      {
+        id: 'eg5',
+        category: 'Exposure & Geometry',
+        q: 'What is a Panoramic exposure technique?',
+        a: 'Placing the source at the center of a cylindrical object (like a pipe or tank) with film wrapped around the outside to shoot 360° of the weld in one single exposure.',
+        tip: 'Offers uniform wall thickness penetration and fast setup.'
+      },
+      // Film & Processing
+      {
+        id: 'fp1',
+        category: 'Film & Processing',
+        q: 'What is the typical acceptable film density range for ASME Section V (gamma vs. X-ray)?',
+        a: '• X-ray: 1.8 to 4.0 H&D density\n• Gamma ray: 2.0 to 4.0 H&D density\n\n(Minimum density may vary for composite viewing.)',
+        tip: 'Density is measured with a calibrated densitometer.'
+      },
+      {
+        id: 'fp2',
+        category: 'Film & Processing',
+        q: 'Put the manual film processing steps in the correct order.',
+        a: '1. Developer (converts exposed silver halide to metallic silver)\n2. Stop Bath (halts development)\n3. Fixer (removes unexposed silver halide & hardens emulsion)\n4. Wash (removes fixer chemicals)\n5. Dry',
+        tip: 'Developer time & temperature heavily affect density and contrast.'
+      },
+      {
+        id: 'fp3',
+        category: 'Film & Processing',
+        q: 'Why are lead intensifying screens used inside film cassettes?',
+        a: '1. Intensify the image by emitting secondary electrons when struck by X/gamma rays (reducing exposure time).\n2. Filter out low-energy scatter radiation, improving image contrast and sharpness.',
+        tip: 'Keep screens clean—scratches or dirt show up as artifacts on the film.'
+      },
+      {
+        id: 'fp4',
+        category: 'Film & Processing',
+        q: 'What causes static marks (tree/branch or crown-shaped black lines) on film?',
+        a: 'Static electricity discharge caused by rough/rapid handling, sliding film against lead screens or packaging, or very low humidity in the darkroom.',
+        tip: 'Handle film gently and maintain proper darkroom humidity.'
+      },
+      // Image Quality & IQIs
+      {
+        id: 'iq1',
+        category: 'Image Quality & IQIs',
+        q: 'What does a "2-2T" radiographic sensitivity level mean?',
+        a: 'The radiograph must show:\n• A hole-type IQI (penetrameter) whose thickness is 2% of the material thickness (2-),\n• And clearly display the 2T hole (diameter = 2× the IQI thickness).',
+        tip: '2-1T is higher sensitivity than 2-2T; 2-4T is lower.'
+      },
+      {
+        id: 'iq2',
+        category: 'Image Quality & IQIs',
+        q: 'What are the two main types of IQIs (penetrameters)?',
+        a: '1. Hole-type (plaque) IQIs — rectangular shims with 1T, 2T, and 4T drilled holes.\n2. Wire-type IQIs — sets of 6 parallel wires of increasing diameter sealed in plastic.',
+        tip: 'Wire IQIs require the essential wire to be seen continuously across the weld/area.'
+      },
+      {
+        id: 'iq3',
+        category: 'Image Quality & IQIs',
+        q: 'Where is a hole-type IQI normally placed when shooting a weld?',
+        a: 'On the source side of the part, adjacent to the weld (with a shim if needed to match total thickness), and oriented so the required holes are clear of the weld reinforcement.',
+        tip: 'If source side is inaccessible, a film-side IQI is used with an "F" marker.'
+      },
+      {
+        id: 'iq4',
+        category: 'Image Quality & IQIs',
+        q: 'What is the difference between Radiographic Contrast and Sensitivity?',
+        a: '• Contrast: the difference in film density between two adjacent areas.\n• Sensitivity: the smallest discontinuity/detail (like an IQI hole or wire) that can be clearly resolved on the radiograph.',
+        tip: 'Sensitivity depends on both contrast and definition (sharpness).'
+      },
+      // Codes & Standards
+      {
+        id: 'cs1',
+        category: 'Codes & Standards',
+        q: 'What is SNT-TC-1A?',
+        a: 'ASNT Recommended Practice No. SNT-TC-1A — provides guidelines for employers to establish their own written practice for the qualification and certification of NDT personnel (Level I, II, III).',
+        tip: 'It is a recommended practice, not a mandatory code unless invoked by contract/code.'
+      },
+      {
+        id: 'cs2',
+        category: 'Codes & Standards',
+        q: 'What is the typical maximum Ug allowed by ASME Section V for material thickness under 2"?',
+        a: '0.020" (0.51 mm) maximum geometric unsharpness.\n\nOther ASME Sec. V tiers:\n• 2" through 3": 0.030"\n• >3" through 4": 0.040"\n• >4": 0.070"',
+        tip: 'Check the specific governing code (e.g., API 1104, AWS D1.1, ASME) for every job.'
+      },
+      {
+        id: 'cs3',
+        category: 'Codes & Standards',
+        q: 'What does an NDT Level II radiographer typically do compared to Level I?',
+        a: 'Level I performs specific setups/exposures under supervision. Level II sets up and calibrates equipment, interprets and evaluates indications against codes/standards, and signs off on results.',
+        tip: 'Level III establishes techniques, approves procedures, and oversees exams.'
+      }
+    ];
+
+    // =========================================================================
+    // DATA: Quick Quiz Questions
+    // =========================================================================
+    const QUIZ_QUESTIONS = [
+      {
+        category: 'Radiation Safety',
+        q: 'If your radiation intensity is 80 mR/hr at 10 ft, what is the intensity at 20 ft?',
+        options: ['40 mR/hr', '20 mR/hr', '10 mR/hr', '160 mR/hr'],
+        answer: 1,
+        explanation: 'By the Inverse Square Law, doubling the distance (10 ft → 20 ft) reduces intensity to 1/4: 80 × (10/20)² = 80 × 0.25 = 20 mR/hr.'
+      },
+      {
+        category: 'Physics & Sources',
+        q: 'What is the approximate half-life of Iridium-192 (Ir-192)?',
+        options: ['5.27 years', '74 days', '120 days', '30 years'],
+        answer: 1,
+        explanation: 'Ir-192 has a half-life of roughly 74 days (73.8 days). Cobalt-60 has a half-life of 5.27 years.'
+      },
+      {
+        category: 'Exposure & Geometry',
+        q: 'Which change will DECREASE (improve) geometric unsharpness (Ug)?',
+        options: [
+          'Increasing focal spot size (F)',
+          'Increasing object-to-film distance (t)',
+          'Increasing source-to-object distance (d)',
+          'Increasing kV'
+        ],
+        answer: 2,
+        explanation: 'Ug = (F × t) / d. Increasing d (SOD) makes the denominator larger, which decreases Ug and sharpens the image.'
+      },
+      {
+        category: 'Image Quality & IQIs',
+        q: 'A light (white) image of the lead "B" marker on a processed radiograph indicates:',
+        options: [
+          'Excessive backscatter radiation',
+          'Underexposed film',
+          'Light leak in the darkroom',
+          'Static electricity discharge'
+        ],
+        answer: 0,
+        explanation: 'Backscatter exposes the film behind the cassette except where blocked by the lead "B", leaving a light/low-density "B" image.'
+      },
+      {
+        category: 'Film & Processing',
+        q: 'What is the primary purpose of the fixer bath during film processing?',
+        options: [
+          'Convert exposed silver halide into black metallic silver',
+          'Stop the developer immediately',
+          'Remove unexposed silver halide crystals and harden the emulsion',
+          'Remove backscatter artifacts'
+        ],
+        answer: 2,
+        explanation: 'The fixer dissolves unexposed silver halide crystals so the image becomes permanent and won’t darken in light.'
+      },
+      {
+        category: 'Radiation Safety',
+        q: 'How much of the original radiation beam remains after passing through 3 Half-Value Layers (HVLs)?',
+        options: ['33.3%', '25%', '12.5%', '6.25%'],
+        answer: 2,
+        explanation: 'Each HVL cuts intensity in half: (0.5)³ = 0.125, which is 12.5% remaining.'
+      },
+      {
+        category: 'Physics & Sources',
+        q: 'In an X-ray tube, increasing the kilovoltage (kV) will:',
+        options: [
+          'Decrease penetrating power and increase contrast',
+          'Increase penetrating power and decrease subject contrast',
+          'Have no effect on penetration',
+          'Turn the X-rays into gamma rays'
+        ],
+        answer: 1,
+        explanation: 'Higher kV produces shorter-wavelength, higher-energy X-rays that penetrate thicker material but reduce subject contrast.'
+      },
+      {
+        category: 'Codes & Standards',
+        q: 'Under ASME Section V, what is the maximum allowable Ug for material thickness under 2 inches?',
+        options: ['0.010"', '0.020"', '0.040"', '0.070"'],
+        answer: 1,
+        explanation: 'ASME Section V specifies a maximum Ug of 0.020" (0.51 mm) for material thicknesses under 2 inches.'
+      },
+      {
+        category: 'Image Quality & IQIs',
+        q: 'In a "2-2T" sensitivity designation, the "2T" refers to:',
+        options: [
+          'Two times the tube current',
+          'A hole diameter equal to twice the IQI thickness',
+          'Two layers of lead screen',
+          'A 2-inch thick test object'
+        ],
+        answer: 1,
+        explanation: '2-2T requires an IQI thickness of 2% of the part thickness, with the 2T hole (diameter = 2× IQI thickness) clearly visible.'
+      },
+      {
+        category: 'Radiation Safety',
+        q: 'What is the typical annual occupational whole-body dose limit (TEDE) under 10 CFR 20?',
+        options: ['0.5 rem', '5 rem', '15 rem', '50 rem'],
+        answer: 1,
+        explanation: 'The annual occupational TEDE limit is 5 rem (50 mSv) per year. Lens of the eye is 15 rem; extremities/skin is 50 rem.'
+      },
+      {
+        category: 'Film & Processing',
+        q: 'For gamma-ray exposures under ASME Section V, the typical acceptable H&D film density range is:',
+        options: ['1.0 to 2.5', '1.8 to 4.0', '2.0 to 4.0', '2.5 to 5.0'],
+        answer: 2,
+        explanation: 'ASME Section V generally requires 2.0 to 4.0 density for gamma-ray radiographs and 1.8 to 4.0 for X-ray radiographs.'
+      },
+      {
+        category: 'Codes & Standards',
+        q: 'What is the primary purpose of SNT-TC-1A?',
+        options: [
+          'To provide mandatory federal radiation safety laws',
+          'To guide employers in writing their own NDT personnel qualification & certification practice',
+          'To list weld acceptance criteria for bridges',
+          'To calibrate survey meters'
+        ],
+        answer: 1,
+        explanation: 'SNT-TC-1A is an ASNT recommended practice for employer-based NDT Level I, II, and III qualification and certification.'
+      }
+    ];
+
+    // =========================================================================
+    // STATE & LOCAL STORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'rt_study_lab_state_v1';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        mastered: [],      // array of card IDs
+        review: [],        // array of card IDs
+        quizCorrect: 0,
+        quizTotal: 0
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    let state = loadState();
+    let activeCategory = 'All';
+    let reviewOnly = false;
+    let currentDeck = [...FLASHCARDS];
+    let currentIndex = 0;
+
+    // Quiz session state
+    let quizOrder = [];
+    let quizIndex = 0;
+    let quizSessionCorrect = 0;
+    let quizSessionTotal = 0;
+    let quizAnswered = false;
+
+    const CATEGORIES = ['All', ...new Set(FLASHCARDS.map(c => c.category))];
+
+    // =========================================================================
+    // DOM HELPERS
+    // =========================================================================
+    const $ = id => document.getElementById(id);
+
+    function updateSummaryStats() {
+      const masteredCount = state.mastered.length;
+      const totalCards = FLASHCARDS.length;
+      const pctCards = Math.round((masteredCount / totalCards) * 100);
+      $('statMasteredText').textContent = `${masteredCount} / ${totalCards}`;
+      $('statMasteredBar').style.width = `${pctCards}%`;
+
+      const pctQuiz = state.quizTotal > 0 ? Math.round((state.quizCorrect / state.quizTotal) * 100) : 0;
+      $('statQuizText').textContent = `${pctQuiz}%`;
+      $('statQuizBar').style.width = `${pctQuiz}%`;
+
+      $('statReviewText').textContent = state.review.length;
+      $('quizLifetimeCorrect').textContent = state.quizCorrect;
+      $('quizLifetimeTotal').textContent = state.quizTotal;
+    }
+
+    // =========================================================================
+    // TAB NAVIGATION
+    // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('bg-amber-500', 'text-slate-950', 'shadow-sm');
+          b.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-800');
+        });
+        btn.classList.add('bg-amber-500', 'text-slate-950', 'shadow-sm');
+        btn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-800');
+
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        $(`tab-${target}`).classList.remove('hidden');
+      });
+    });
+
+    // =========================================================================
+    // FLASHCARDS LOGIC
+    // =========================================================================
+    function renderCategoryBar() {
+      const bar = $('categoryFilterBar');
+      bar.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
+        const active = cat === activeCategory;
+        btn.className = `shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${
+          active
+            ? 'bg-amber-500/20 text-amber-300 border-amber-500/60'
+            : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white hover:border-slate-600'
+        }`;
+        btn.textContent = cat;
+        btn.addEventListener('click', () => {
+          activeCategory = cat;
+          rebuildDeck();
+          renderCategoryBar();
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function rebuildDeck() {
+      let filtered = activeCategory === 'All'
+        ? [...FLASHCARDS]
+        : FLASHCARDS.filter(c => c.category === activeCategory);
+
+      if (reviewOnly) {
+        filtered = filtered.filter(c => state.review.includes(c.id));
+      }
+
+      currentDeck = filtered;
+      currentIndex = 0;
+      renderCard();
+    }
+
+    function renderCard() {
+      const empty = $('emptyDeckState');
+      const container = $('flashcardContainer');
+      $('cardInner').classList.remove('is-flipped');
+
+      if (currentDeck.length === 0) {
+        empty.classList.remove('hidden');
+        container.classList.add('hidden');
+        $('cardCounter').textContent = '0 of 0';
+        $('cardStatusBadge').classList.add('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      container.classList.remove('hidden');
+
+      const card = currentDeck[currentIndex];
+      $('cardCategory').textContent = card.category;
+      $('cardFront').textContent = card.q;
+      $('cardBack').textContent = card.a;
+
+      const tipEl = $('cardTip');
+      if (card.tip) {
+        tipEl.textContent = `Field tip: ${card.tip}`;
+        tipEl.classList.remove('hidden');
+      } else {
+        tipEl.classList.add('hidden');
+      }
+
+      $('cardCounter').textContent = `Card ${currentIndex + 1} of ${currentDeck.length}`;
+
+      const badge = $('cardStatusBadge');
+      if (state.mastered.includes(card.id)) {
+        badge.textContent = 'Mastered';
+        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+      } else if (state.review.includes(card.id)) {
+        badge.textContent = 'Review Again';
+        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30';
+      } else {
+        badge.className = 'hidden';
+      }
+    }
+
+    function flipCard() {
+      if (currentDeck.length === 0) return;
+      $('cardInner').classList.toggle('is-flipped');
+    }
+
+    function nextCard() {
+      if (currentDeck.length === 0) return;
+      currentIndex = (currentIndex + 1) % currentDeck.length;
+      renderCard();
+    }
+
+    function prevCard() {
+      if (currentDeck.length === 0) return;
+      currentIndex = (currentIndex - 1 + currentDeck.length) % currentDeck.length;
+      renderCard();
+    }
+
+    $('flashcardContainer').addEventListener('click', flipCard);
+    $('flashcardContainer').addEventListener('keydown', e => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        flipCard();
+      }
+    });
+
+    $('nextCardBtn').addEventListener('click', nextCard);
+    $('prevCardBtn').addEventListener('click', prevCard);
+
+    $('shuffleBtn').addEventListener('click', () => {
+      for (let i = currentDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [currentDeck[i], currentDeck[j]] = [currentDeck[j], currentDeck[i]];
+      }
+      currentIndex = 0;
+      renderCard();
+    });
+
+    $('filterReviewOnlyBtn').addEventListener('click', () => {
+      reviewOnly = !reviewOnly;
+      const btn = $('filterReviewOnlyBtn');
+      btn.textContent = `Review Only: ${reviewOnly ? 'On' : 'Off'}`;
+      btn.className = reviewOnly
+        ? 'text-xs font-semibold px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/15 text-rose-300 transition-colors'
+        : 'text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-500/60 transition-colors';
+      rebuildDeck();
+    });
+
+    $('clearFiltersBtn').addEventListener('click', () => {
+      activeCategory = 'All';
+      reviewOnly = false;
+      $('filterReviewOnlyBtn').textContent = 'Review Only: Off';
+      $('filterReviewOnlyBtn').className = 'text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-500/60 transition-colors';
+      renderCategoryBar();
+      rebuildDeck();
+    });
+
+    $('markGotItBtn').addEventListener('click', () => {
+      if (currentDeck.length === 0) return;
+      const id = currentDeck[currentIndex].id;
+      if (!state.mastered.includes(id)) state.mastered.push(id);
+      state.review = state.review.filter(x => x !== id);
+      saveState();
+      updateSummaryStats();
+      if (reviewOnly) {
+        currentDeck = currentDeck.filter(c => c.id !== id);
+        if (currentIndex >= currentDeck.length) currentIndex = Math.max(0, currentDeck.length - 1);
+        renderCard();
+      } else {
+        nextCard();
+      }
+    });
+
+    $('markReviewBtn').addEventListener('click', () => {
+      if (currentDeck.length === 0) return;
+      const id = currentDeck[currentIndex].id;
+      if (!state.review.includes(id)) state.review.push(id);
+      state.mastered = state.mastered.filter(x => x !== id);
+      saveState();
+      updateSummaryStats();
+      nextCard();
+    });
+
+    // Keyboard shortcuts when on flashcards tab
+    document.addEventListener('keydown', e => {
+      if ($('tab-flashcards').classList.contains('hidden')) return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.key === 'ArrowRight') nextCard();
+      if (e.key === 'ArrowLeft') prevCard();
+    });
+
+    // =========================================================================
+    // QUIZ LOGIC
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function initQuiz() {
+      quizOrder = shuffleArray(QUIZ_QUESTIONS.map((_, i) => i));
+      quizIndex = 0;
+      quizSessionCorrect = 0;
+      quizSessionTotal = 0;
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      quizAnswered = false;
+      const qObj = QUIZ_QUESTIONS[quizOrder[quizIndex]];
+      $('quizCategoryBadge').textContent = `${qObj.category} • Q${quizIndex + 1}/${QUIZ_QUESTIONS.length}`;
+      $('quizQuestion').textContent = qObj.q;
+      $('quizSessionScore').textContent = `${quizSessionCorrect} / ${quizSessionTotal}`;
+      $('quizFeedback').classList.add('hidden');
+      $('quizNextBtn').disabled = true;
+
+      const optsContainer = $('quizOptions');
+      optsContainer.innerHTML = '';
+
+      qObj.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-950/70 hover:bg-slate-800 hover:border-amber-500/50 text-sm sm:text-base text-slate-200 transition-all';
+        btn.textContent = optText;
+        btn.addEventListener('click', () => handleQuizAnswer(idx, btn, qObj));
+        optsContainer.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(selectedIdx, selectedBtn, qObj) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+
+      const buttons = $('quizOptions').querySelectorAll('button');
+      const isCorrect = selectedIdx === qObj.answer;
+
+      buttons.forEach((b, i) => {
+        b.disabled = true;
+        b.classList.remove('hover:bg-slate-800', 'hover:border-amber-500/50');
+        if (i === qObj.answer) {
+          b.className = 'w-full text-left px-4 py-3 rounded-xl border border-emerald-500 bg-emerald-500/15 text-emerald-200 font-medium text-sm sm:text-base';
+        } else if (i === selectedIdx && !isCorrect) {
+          b.className = 'w-full text-left px-4 py-3 rounded-xl border border-rose-500 bg-rose-500/15 text-rose-200 font-medium text-sm sm:text-base';
+        } else {
+          b.className = 'w-full text-left px-4 py-3 rounded-xl border border-slate-800 bg-slate-950/40 text-slate-500 text-sm sm:text-base';
+        }
+      });
+
+      quizSessionTotal++;
+      state.quizTotal++;
+      if (isCorrect) {
+        quizSessionCorrect++;
+        state.quizCorrect++;
+      }
+      saveState();
+      updateSummaryStats();
+
+      $('quizSessionScore').textContent = `${quizSessionCorrect} / ${quizSessionTotal}`;
+
+      const fb = $('quizFeedback');
+      fb.className = isCorrect
+        ? 'rounded-xl p-4 mb-5 border text-sm leading-relaxed bg-emerald-500/10 border-emerald-500/40 text-emerald-200'
+        : 'rounded-xl p-4 mb-5 border text-sm leading-relaxed bg-rose-500/10 border-rose-500/40 text-rose-200';
+      fb.innerHTML = `<strong class="block mb-1">${isCorrect ? 'Correct!' : 'Not quite.'}</strong>${qObj.explanation}`;
+      fb.classList.remove('hidden');
+
+      $('quizNextBtn').disabled = false;
+      $('quizNextBtn').textContent = quizIndex === QUIZ_QUESTIONS.length - 1 ? 'Restart Quiz' : 'Next Question →';
+    }
+
+    $('quizNextBtn').addEventListener('click', () => {
+      if (quizIndex === QUIZ_QUESTIONS.length - 1) {
+        initQuiz();
+      } else {
+        quizIndex++;
+        renderQuizQuestion();
+      }
+    });
+
+    $('quizRestartBtn').addEventListener('click', initQuiz);
+
+    // =========================================================================
+    // CALCULATORS LOGIC
+    // =========================================================================
+    function calcISL() {
+      const i1 = parseFloat($('isl_i1').value);
+      const d1 = parseFloat($('isl_d1').value);
+      const d2 = parseFloat($('isl_d2').value);
+      if (isNaN(i1) || isNaN(d1) || isNaN(d2) || d1 <= 0 || d2 <= 0) {
+        $('isl_result').textContent = '—';
+        return;
+      }
+      const i2 = i1 * Math.pow(d1 / d2, 2);
+      $('isl_result').textContent = `${i2.toLocaleString(undefined, { maximumFractionDigits: 2 })} mR/hr`;
+    }
+
+    function calcUg() {
+      const f = parseFloat($('ug_f').value);
+      const d = parseFloat($('ug_d').value);
+      const t = parseFloat($('ug_t').value);
+      const unit = $('ug_unit').value;
+      document.querySelectorAll('.ug-unit-label').forEach(el => el.textContent = unit);
+
+      if (isNaN(f) || isNaN(d) || isNaN(t) || d <= 0) {
+        $('ug_result').textContent = '—';
+        $('ug_code_note').textContent = 'Enter valid positive numbers';
+        return;
+      }
+
+      const ug = (f * t) / d;
+      const limit = unit === 'in' ? 0.020 : 0.51;
+      const pass = ug <= limit;
+
+      $('ug_result').textContent = `${ug.toFixed(unit === 'in' ? 4 : 3)} ${unit}`;
+      $('ug_result').className = `text-xl sm:text-2xl font-bold font-mono ${pass ? 'text-emerald-400' : 'text-rose-400'}`;
+      $('ug_code_note').className = `text-xs font-medium ${pass ? 'text-emerald-400' : 'text-rose-400'}`;
+      $('ug_code_note').textContent = pass
+        ? `Pass: ≤ ${limit} ${unit} (typical ASME < 2" material limit)`
+        : `Exceeds ${limit} ${unit} — increase d (SOD) or reduce t (OFD)/F`;
+    }
+
+    function calcHVL() {
+      const i0 = parseFloat($('hvl_i0').value);
+      const n = parseFloat($('hvl_n').value);
+      if (isNaN(i0) || isNaN(n) || i0 < 0 || n < 0) {
+        $('hvl_result').textContent = '—';
+        $('hvl_percent').textContent = '';
+        return;
+      }
+      const factor = Math.pow(0.5, n);
+      const i = i0 * factor;
+      $('hvl_result').textContent = `${i.toLocaleString(undefined, { maximumFractionDigits: 2 })} mR/hr`;
+      $('hvl_percent').textContent = `${(factor * 100).toFixed(2)}% of original beam remains`;
+    }
+
+    function calcBoundary() {
+      const ci = parseFloat($('bnd_ci').value);
+      const k = parseFloat($('bnd_iso').value); // R/hr/Ci @ 1 ft
+      const limitMr = parseFloat($('bnd_limit').value);
+      if (isNaN(ci) || isNaN(k) || isNaN(limitMr) || ci <= 0 || limitMr <= 0) {
+        $('bnd_result').textContent = '—';
+        $('bnd_rate1ft').textContent = '';
+        return;
+      }
+      const rateAt1FtR = ci * k;
+      const rateAt1FtMr = rateAt1FtR * 1000;
+      const distanceFt = Math.sqrt(rateAt1FtMr / limitMr);
+
+      $('bnd_rate1ft').textContent = `Rate at 1 ft: ${Math.round(rateAt1FtMr).toLocaleString()} mR/hr (${rateAt1FtR.toFixed(1)} R/hr)`;
+      $('bnd_result').textContent = `${distanceFt.toFixed(1)} ft`;
+    }
+
+    ['isl_i1', 'isl_d1', 'isl_d2'].forEach(id => $(id).addEventListener('input', calcISL));
+    ['ug_f', 'ug_d', 'ug_t', 'ug_unit'].forEach(id => $(id).addEventListener('input', calcUg));
+    ['hvl_i0', 'hvl_n'].forEach(id => $(id).addEventListener('input', calcHVL));
+    ['bnd_ci', 'bnd_iso', 'bnd_limit'].forEach(id => $(id).addEventListener('input', calcBoundary));
+
+    // =========================================================================
+    // RESET PROGRESS MODAL
+    // =========================================================================
+    $('resetProgressBtn').addEventListener('click', () => $('confirmModal').classList.remove('hidden'));
+    $('cancelResetBtn').addEventListener('click', () => $('confirmModal').classList.add('hidden'));
+    $('confirmResetBtn').addEventListener('click', () => {
+      state = { mastered: [], review: [], quizCorrect: 0, quizTotal: 0 };
+      saveState();
+      updateSummaryStats();
+      renderCard();
+      $('confirmModal').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    updateSummaryStats();
+    renderCategoryBar();
+    rebuildDeck();
+    initQuiz();
+    calcISL();
+    calcUg();
+    calcHVL();
+    calcBoundary();
+  </script>
+</body>
+</html>
